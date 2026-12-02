@@ -2,7 +2,9 @@
 
 Streamlit app for the group assignment in 2270 Financial Modeling (Nova SBE, 2026/2027).
 
-**Live app:** ADD YOUR STREAMLIT URL HERE
+**Open the app here:** ADD YOUR STREAMLIT URL HERE
+
+That link is all you need to use the app. Nothing has to be installed.
 
 ## What the app does
 
@@ -24,6 +26,7 @@ The user can change:
 - the rebalancing rule (annual, quarterly, or none),
 - the trading cost,
 - quarterly contributions or a single lump sum,
+- the amount saved each quarter, in euros,
 - whether growth is shown before or after inflation,
 - the sample period.
 
@@ -31,6 +34,7 @@ The page then shows, for the chosen settings:
 
 - the portfolio weights and a plain-language summary of the result,
 - the growth of 1 euro against the benchmark,
+- what the chosen amount would have become in euros, next to the money paid in,
 - the performance measures side by side (average return, volatility, worst fall, Sharpe ratio, beta, alpha,
   information ratio),
 - how deep the falls were, and the return in each calendar year,
@@ -50,7 +54,10 @@ prepared in the same way. With the starting settings the app reproduces Table 1 
 To compare every daily return, open "Check these results against the notebook" in the app, download the CSV
 and pass it to `check_app(...)` in the notebook.
 
-## Run it on your own computer
+## Run it on your own computer (optional)
+
+This is only for people who want to run the code themselves. To simply use the app, open the link at the top
+of this page.
 
 You need Python 3.10 or newer.
 
@@ -61,7 +68,8 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-The app opens in your browser at http://localhost:8501.
+While that last command is running, the app is available in your browser at the address `localhost:8501`.
+That address only works on the computer that is running the command. It is not a public link.
 
 ## Files
 

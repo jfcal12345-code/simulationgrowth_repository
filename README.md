@@ -39,6 +39,10 @@ The page then shows, for the chosen settings:
 With the inflation switch on, growth and the average return are restated in real terms using actual euro-area
 consumer prices, with cash shown for comparison.
 
+A second tab simulates the next 20 years of quarterly saving (Monte Carlo, 10,000 paths, the same method and
+random seed as the notebook). The user sets the amount saved, a lower average return if they want to be
+cautious, and an inflation rate to restate the result in today's money.
+
 ## Consistency with the notebook
 
 `simulate` and `performance` in `app.py` are the same functions as in the group notebook, and the data are

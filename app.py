@@ -174,6 +174,27 @@ def performance(r, bench, rf):
     })
 
 
+@st.cache_data(show_spinner="Simulating 10,000 possible futures...")
+def simulate_future(annual_mean, annual_vol, quarters=80, n_sim=10_000, seed=2270):
+    """Monte Carlo as in the notebook: normal quarterly returns, 1 contributed at the start of each quarter.
+
+    Returns the simulated wealth paths per 1 contributed each quarter (n_sim x quarters).
+    """
+    mu, sigma = annual_mean / 4, annual_vol / np.sqrt(4)
+    r = np.random.RandomState(seed).normal(mu, sigma, (n_sim, quarters))   # same draws as the notebook's loop
+    paths = np.zeros((n_sim, quarters))
+    wealth = np.zeros(n_sim)
+    for t in range(quarters):
+        wealth = (wealth + 1.0) * (1 + r[:, t])
+        paths[:, t] = wealth
+    return paths
+
+
+def euros(x):
+    """Round to the nearest hundred and format with thousands separators."""
+    return f"€{round(float(x), -2):,.0f}"
+
+
 def weights_for(equity_share_pct):
     """Scale the default mix: equities keep their 50:30 split, bonds and gold their 15:5 split."""
     if equity_share_pct == DEFAULT_EQUITY_SHARE:
@@ -287,7 +308,7 @@ with st.sidebar:
         help="The prospectus uses 2011 to 2025.")
 
     def _reset():
-        for k in ("equity", "rule", "cost", "contrib", "period", "real"):
+        for k in ("equity", "rule", "cost", "contrib", "period", "real", "mc_saving", "mc_haircut", "mc_inflation"):
             st.session_state.pop(k, None)
     st.button("Back to the prospectus settings", on_click=_reset)
     if last_year - first_year < 2:
@@ -374,133 +395,224 @@ for t in ASSETS:
 st.markdown(f"<div class='alloc' role='img' aria-label='Portfolio weights'>{''.join(segments)}</div>"
             f"<div class='alloc-key'>{''.join(key)}</div>", unsafe_allow_html=True)
 
-# ---- What happened, in words -------------------------------------------------------
-subject = "This version of the portfolio" if not is_default else "The portfolio"
-after = " after inflation" if show_real else ""
-verdict = (f"One euro invested at the start of {first_year} was worth "
-           f"{end_value[main]:.2f} by the end of {last_year}{after}.")
-gap = m["Maximum drawdown (%)"] - mb["Maximum drawdown (%)"]
-fall = (f"its worst fall was {abs(m['Maximum drawdown (%)']):.1f}%, against {abs(mb['Maximum drawdown (%)']):.1f}% for the index"
-        if gap > 0.05 else
-        f"its worst fall was {abs(m['Maximum drawdown (%)']):.1f}%, deeper than the index's {abs(mb['Maximum drawdown (%)']):.1f}%")
-more = (f"The MSCI World index reached {end_value[BENCH]:.2f}. "
-        f"{subject} ended {'behind' if end_value[main] < end_value[BENCH] else 'ahead of'} it, and {fall}.")
-if not is_default:
-    more += f" The prospectus strategy reached {end_value[STRATEGY]:.2f}."
-if show_real:
-    more += (f" Prices rose {price_rise:.0%} over these years, and a euro kept in cash "
-             f"shrank to {end_value[CASH]:.2f}.")
-st.markdown(f"<div class='verdict'>{verdict}</div><div class='verdict-more'>{more}</div>", unsafe_allow_html=True)
+tab_past, tab_future = st.tabs(["What happened, 2011 to 2025", "What could happen over the next 20 years"])
 
-# ---- Growth chart -------------------------------------------------------------------
-fig = go.Figure()
-order = [c for c in (BENCH, STRATEGY, YOURS, CASH) if c in cum.columns]      # drawn back to front
-for name in order:
-    fig.add_trace(go.Scatter(
-        x=cum.index, y=cum[name], name=name, mode="lines",
-        line=dict(color=COLOUR[name], width=2.6 if name == main else 1.8, dash="dot" if name == CASH else "solid"),
-        hovertemplate="%{y:.2f}<extra>" + name + "</extra>"))
-# end labels, nudged apart when two lines finish close together
-ends = sorted(((float(end_value[n]), n) for n in order), reverse=True)
-span = float(cum.max().max() - min(cum.min().min(), 0.9)) or 1.0
-label_y, previous = {}, None
-for value, n in ends:
-    y = value if previous is None else min(value, previous - 0.055 * span)
-    label_y[n], previous = y, y
-for name in order:
-    fig.add_annotation(x=cum.index[-1], y=label_y[name], text=f"{end_value[name]:.2f}", showarrow=False,
-                       xanchor="left", xshift=8, font=dict(color=COLOUR[name], size=14, family=CHART_FONT))
-fig.add_hline(y=1, line_color="#9aa4b2", line_width=1)
-fig.update_layout(**base_layout(430, "Value of 1 euro" + (" in start-year prices" if show_real else "")))
-fig.update_layout(legend_traceorder="reversed")
-st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="growth")
-st.markdown(
-    "<div class='small'>Returns are time-weighted and after trading costs, so the lines follow one euro put in at the "
-    "start. They leave out the new money added each quarter and are not an account balance."
-    + (" Inflation is the euro-area consumer price index (HICP)." if show_real else "") + "</div>",
-    unsafe_allow_html=True)
+with tab_past:
+    # ---- What happened, in words -------------------------------------------------------
+    subject = "This version of the portfolio" if not is_default else "The portfolio"
+    after = " after inflation" if show_real else ""
+    verdict = (f"One euro invested at the start of {first_year} was worth "
+               f"{end_value[main]:.2f} by the end of {last_year}{after}.")
+    gap = m["Maximum drawdown (%)"] - mb["Maximum drawdown (%)"]
+    fall = (f"its worst fall was {abs(m['Maximum drawdown (%)']):.1f}%, against {abs(mb['Maximum drawdown (%)']):.1f}% for the index"
+            if gap > 0.05 else
+            f"its worst fall was {abs(m['Maximum drawdown (%)']):.1f}%, deeper than the index's {abs(mb['Maximum drawdown (%)']):.1f}%")
+    more = (f"The MSCI World index reached {end_value[BENCH]:.2f}. "
+            f"{subject} ended {'behind' if end_value[main] < end_value[BENCH] else 'ahead of'} it, and {fall}.")
+    if not is_default:
+        more += f" The prospectus strategy reached {end_value[STRATEGY]:.2f}."
+    if show_real:
+        more += (f" Prices rose {price_rise:.0%} over these years, and a euro kept in cash "
+                 f"shrank to {end_value[CASH]:.2f}.")
+    st.markdown(f"<div class='verdict'>{verdict}</div><div class='verdict-more'>{more}</div>", unsafe_allow_html=True)
 
-# ---- Scorecard -----------------------------------------------------------------------
-st.subheader("Side by side with the index")
-rows = [
-    ("Average return a year", "Average return (annualised, %)", "{:.1f}%", "Arithmetic average of daily returns, scaled to a year."),
-    ("Average return a year, after inflation", None, "{:.1f}%", "The same, with euro-area inflation taken off."),
-    ("Volatility a year", "Volatility (annualised, %)", "{:.1f}%", "How much returns swing. Lower is calmer."),
-    ("Worst fall from a peak", "Maximum drawdown (%)", "{:.1f}%", "The deepest loss an investor would have sat through."),
-    ("Sharpe ratio", "Sharpe ratio", "{:.2f}", "Return above cash for each unit of risk. Higher is better."),
-    ("Beta", "Beta", "{:.2f}", "Move for each 1% move in the index."),
-    ("Alpha a year", "Alpha (% a year)", "{:.2f}%", "Return beyond what beta alone explains."),
-    ("Information ratio", "Information ratio", "{:.2f}", "Return gap to the index for each unit of deviation from it."),
-]
-head = "".join(f"<th><i style='background:{COLOUR[c]}'></i>{c}</th>" for c in measures.columns)
-body = ""
-for label, row_key, fmt, note in rows:
-    cells = ""
-    for c in measures.columns:
-        value = real_avg[c] if row_key is None else measures.loc[row_key, c]
-        blank = c == BENCH and row_key in ("Alpha (% a year)", "Information ratio")
-        cells += f"<td>{'–' if blank else fmt.format(value).replace('-', '−')}</td>"
-    body += f"<tr><td>{label}</td>{cells}<td class='note'>{note}</td></tr>"
-st.markdown(f"<div class='score-wrap'><table class='score'><thead><tr><th></th>{head}<th class='note'></th></tr></thead>"
-            f"<tbody>{body}</tbody></table></div>",
-            unsafe_allow_html=True)
+    # ---- Growth chart -------------------------------------------------------------------
+    fig = go.Figure()
+    order = [c for c in (BENCH, STRATEGY, YOURS, CASH) if c in cum.columns]      # drawn back to front
+    for name in order:
+        fig.add_trace(go.Scatter(
+            x=cum.index, y=cum[name], name=name, mode="lines",
+            line=dict(color=COLOUR[name], width=2.6 if name == main else 1.8, dash="dot" if name == CASH else "solid"),
+            hovertemplate="%{y:.2f}<extra>" + name + "</extra>"))
+    # end labels, nudged apart when two lines finish close together
+    ends = sorted(((float(end_value[n]), n) for n in order), reverse=True)
+    span = float(cum.max().max() - min(cum.min().min(), 0.9)) or 1.0
+    label_y, previous = {}, None
+    for value, n in ends:
+        y = value if previous is None else min(value, previous - 0.055 * span)
+        label_y[n], previous = y, y
+    for name in order:
+        fig.add_annotation(x=cum.index[-1], y=label_y[name], text=f"{end_value[name]:.2f}", showarrow=False,
+                           xanchor="left", xshift=8, font=dict(color=COLOUR[name], size=14, family=CHART_FONT))
+    fig.add_hline(y=1, line_color="#9aa4b2", line_width=1)
+    fig.update_layout(**base_layout(430, "Value of 1 euro" + (" in start-year prices" if show_real else "")))
+    fig.update_layout(legend_traceorder="reversed")
+    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="growth")
+    st.markdown(
+        "<div class='small'>Returns are time-weighted and after trading costs, so the lines follow one euro put in at the "
+        "start. They leave out the new money added each quarter and are not an account balance."
+        + (" Inflation is the euro-area consumer price index (HICP)." if show_real else "") + "</div>",
+        unsafe_allow_html=True)
 
-# ---- Falls ---------------------------------------------------------------------------
-st.subheader("How deep the falls were")
-wealth = (1 + perf_returns[[main, BENCH]]).cumprod()
-drawdown = (wealth / wealth.cummax() - 1) * 100
-fig = go.Figure()
-for name in (BENCH, main):
-    fig.add_trace(go.Scatter(x=drawdown.index, y=drawdown[name], name=name, mode="lines",
-                             line=dict(color=COLOUR[name], width=2.2 if name == main else 1.6),
-                             hovertemplate="%{y:.1f}%<extra>" + name + "</extra>"))
-fig.update_layout(**base_layout(300, "Below the previous peak", y_suffix="%"))
-fig.update_layout(legend_traceorder="reversed")
-st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="falls")
-trough = drawdown[main].idxmin()
-st.markdown(
-    f"<div class='small'>Each line shows how far the value stood below its earlier high. The lowest point for "
-    f"{'this version' if not is_default else 'the portfolio'} was {trough:%d %B %Y}.</div>", unsafe_allow_html=True)
+    # ---- Scorecard -----------------------------------------------------------------------
+    st.subheader("Side by side with the index")
+    rows = [
+        ("Average return a year", "Average return (annualised, %)", "{:.1f}%", "Arithmetic average of daily returns, scaled to a year."),
+        ("Average return a year, after inflation", None, "{:.1f}%", "The same, with euro-area inflation taken off."),
+        ("Volatility a year", "Volatility (annualised, %)", "{:.1f}%", "How much returns swing. Lower is calmer."),
+        ("Worst fall from a peak", "Maximum drawdown (%)", "{:.1f}%", "The deepest loss an investor would have sat through."),
+        ("Sharpe ratio", "Sharpe ratio", "{:.2f}", "Return above cash for each unit of risk. Higher is better."),
+        ("Beta", "Beta", "{:.2f}", "Move for each 1% move in the index."),
+        ("Alpha a year", "Alpha (% a year)", "{:.2f}%", "Return beyond what beta alone explains."),
+        ("Information ratio", "Information ratio", "{:.2f}", "Return gap to the index for each unit of deviation from it."),
+    ]
+    head = "".join(f"<th><i style='background:{COLOUR[c]}'></i>{c}</th>" for c in measures.columns)
+    body = ""
+    for label, row_key, fmt, note in rows:
+        cells = ""
+        for c in measures.columns:
+            value = real_avg[c] if row_key is None else measures.loc[row_key, c]
+            blank = c == BENCH and row_key in ("Alpha (% a year)", "Information ratio")
+            cells += f"<td>{'–' if blank else fmt.format(value).replace('-', '−')}</td>"
+        body += f"<tr><td>{label}</td>{cells}<td class='note'>{note}</td></tr>"
+    st.markdown(f"<div class='score-wrap'><table class='score'><thead><tr><th></th>{head}<th class='note'></th></tr></thead>"
+                f"<tbody>{body}</tbody></table></div>",
+                unsafe_allow_html=True)
 
-# ---- Year by year ----------------------------------------------------------------------
-st.subheader("Year by year")
-yearly = ((1 + perf_returns[[main, BENCH]]).groupby(perf_returns.index.year).prod() - 1) * 100
-fig = go.Figure()
-for name in (main, BENCH):
-    fig.add_trace(go.Bar(x=yearly.index.astype(str), y=yearly[name], name=name, marker_color=COLOUR[name],
-                         marker_line_width=0, hovertemplate="%{y:.1f}%<extra>" + name + "</extra>"))
-fig.update_layout(**base_layout(300, "Return in the year", y_suffix="%"))
-fig.update_layout(barmode="group", bargap=0.28, bargroupgap=0.08, xaxis_type="category", hovermode="x")
-fig.add_hline(y=0, line_color="#9aa4b2", line_width=1)
-st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="years")
-behind = int((yearly[main] < yearly[BENCH]).sum())
-losses = int((yearly[main] < 0).sum())
-st.markdown(
-    f"<div class='small'>{'This version' if not is_default else 'The portfolio'} lost money in {losses} of "
-    f"{len(yearly)} calendar years and trailed the index in {behind}.</div>", unsafe_allow_html=True)
+    # ---- Falls ---------------------------------------------------------------------------
+    st.subheader("How deep the falls were")
+    wealth = (1 + perf_returns[[main, BENCH]]).cumprod()
+    drawdown = (wealth / wealth.cummax() - 1) * 100
+    fig = go.Figure()
+    for name in (BENCH, main):
+        fig.add_trace(go.Scatter(x=drawdown.index, y=drawdown[name], name=name, mode="lines",
+                                 line=dict(color=COLOUR[name], width=2.2 if name == main else 1.6),
+                                 hovertemplate="%{y:.1f}%<extra>" + name + "</extra>"))
+    fig.update_layout(**base_layout(300, "Below the previous peak", y_suffix="%"))
+    fig.update_layout(legend_traceorder="reversed")
+    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="falls")
+    trough = drawdown[main].idxmin()
+    st.markdown(
+        f"<div class='small'>Each line shows how far the value stood below its earlier high. The lowest point for "
+        f"{'this version' if not is_default else 'the portfolio'} was {trough:%d %B %Y}.</div>", unsafe_allow_html=True)
 
-# ---- Does the mix stay put ---------------------------------------------------------------
-st.subheader("Does the mix stay put?")
-equity_path = your["equity_path"] * 100
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=equity_path.index, y=equity_path, name="Share in equities", mode="lines",
-                         line=dict(color=COLOUR[main], width=2), hovertemplate="%{y:.1f}%<extra></extra>"))
-fig.add_hline(y=equity_share, line_color="#9aa4b2", line_width=1, line_dash="dash")
-fig.add_annotation(x=equity_path.index[-1], y=equity_share, text=f"target {equity_share}%", showarrow=False,
-                   xanchor="left", xshift=8, bgcolor="#ffffff", font=dict(color=MUTED, size=13, family=CHART_FONT))
-fig.update_layout(**base_layout(270, "Share of the portfolio in equities", y_suffix="%"))
-fig.update_layout(showlegend=False, margin=dict(l=64, r=92, t=14, b=44))
-st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="mix")
-if your["n_rebalances"]:
-    mix = (f"The portfolio was brought back to its target {your['n_rebalances']} times. In between, the equity "
-           f"share drifted as high as {equity_path.max():.1f}%.")
-else:
-    mix = (f"Nothing was ever sold, so rising equity markets carried the equity share from {equity_share}% "
-           f"to as much as {equity_path.max():.1f}%.")
-st.markdown(
-    f"<div class='small'>{mix} Trading costs came to {your['cost_share']:.2f}% of the money invested, "
-    f"across {your['n_contributions']} contribution{'s' if your['n_contributions'] != 1 else ''}.</div>",
-    unsafe_allow_html=True)
+    # ---- Year by year ----------------------------------------------------------------------
+    st.subheader("Year by year")
+    yearly = ((1 + perf_returns[[main, BENCH]]).groupby(perf_returns.index.year).prod() - 1) * 100
+    fig = go.Figure()
+    for name in (main, BENCH):
+        fig.add_trace(go.Bar(x=yearly.index.astype(str), y=yearly[name], name=name, marker_color=COLOUR[name],
+                             marker_line_width=0, hovertemplate="%{y:.1f}%<extra>" + name + "</extra>"))
+    fig.update_layout(**base_layout(300, "Return in the year", y_suffix="%"))
+    fig.update_layout(barmode="group", bargap=0.28, bargroupgap=0.08, xaxis_type="category", hovermode="x")
+    fig.add_hline(y=0, line_color="#9aa4b2", line_width=1)
+    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="years")
+    behind = int((yearly[main] < yearly[BENCH]).sum())
+    losses = int((yearly[main] < 0).sum())
+    st.markdown(
+        f"<div class='small'>{'This version' if not is_default else 'The portfolio'} lost money in {losses} of "
+        f"{len(yearly)} calendar years and trailed the index in {behind}.</div>", unsafe_allow_html=True)
+
+    # ---- Does the mix stay put ---------------------------------------------------------------
+    st.subheader("Does the mix stay put?")
+    equity_path = your["equity_path"] * 100
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=equity_path.index, y=equity_path, name="Share in equities", mode="lines",
+                             line=dict(color=COLOUR[main], width=2), hovertemplate="%{y:.1f}%<extra></extra>"))
+    fig.add_hline(y=equity_share, line_color="#9aa4b2", line_width=1, line_dash="dash")
+    fig.add_annotation(x=equity_path.index[-1], y=equity_share, text=f"target {equity_share}%", showarrow=False,
+                       xanchor="left", xshift=8, bgcolor="#ffffff", font=dict(color=MUTED, size=13, family=CHART_FONT))
+    fig.update_layout(**base_layout(270, "Share of the portfolio in equities", y_suffix="%"))
+    fig.update_layout(showlegend=False, margin=dict(l=64, r=92, t=14, b=44))
+    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="mix")
+    if your["n_rebalances"]:
+        mix = (f"The portfolio was brought back to its target {your['n_rebalances']} times. In between, the equity "
+               f"share drifted as high as {equity_path.max():.1f}%.")
+    else:
+        mix = (f"Nothing was ever sold, so rising equity markets carried the equity share from {equity_share}% "
+               f"to as much as {equity_path.max():.1f}%.")
+    st.markdown(
+        f"<div class='small'>{mix} Trading costs came to {your['cost_share']:.2f}% of the money invested, "
+        f"across {your['n_contributions']} contribution{'s' if your['n_contributions'] != 1 else ''}.</div>",
+        unsafe_allow_html=True)
+
+
+# ---- The next 20 years: Monte Carlo ----------------------------------------------------------
+with tab_future:
+    base_mean = float(m["Average return (annualised, %)"])
+    base_vol = float(m["Volatility (annualised, %)"])
+    c1, c2, c3 = st.columns(3)
+    saving = c1.number_input("Saved each quarter (€)", min_value=50, max_value=5000, value=300, step=50, key="mc_saving")
+    haircut = c2.slider(
+        "Lower the average return by (points)", min_value=0.0, max_value=6.0, value=0.0, step=0.5, key="mc_haircut",
+        help=f"0 keeps the average of the years tested, {base_mean:.1f}% a year. Those years were good ones for "
+             "equities, so a lower figure is the cautious choice.")
+    future_inflation = c3.slider(
+        "Inflation (% a year)", min_value=0.0, max_value=5.0, value=2.0, step=0.5, key="mc_inflation",
+        help="Used to restate future euros in today's money. 2% is the European Central Bank's target.")
+
+    assumed_mean = base_mean - haircut
+    paths = simulate_future(assumed_mean / 100, base_vol / 100)
+    n_quarters = paths.shape[1]
+    quarter_no = np.arange(1, n_quarters + 1)
+    deflator = (1 + future_inflation / 100) ** (quarter_no / 4)                  # prices at the end of each quarter
+    paid_in = saving * quarter_no
+    paid_in_real = saving * np.cumsum(1 / (1 + future_inflation / 100) ** ((quarter_no - 1) / 4))
+    pct = {p: np.percentile(paths, p, axis=0) * saving for p in (5, 25, 50, 75, 95)}
+    pct_real = {p: v / deflator for p, v in pct.items()}
+    final, final_real = paths[:, -1] * saving, paths[:, -1] * saving / deflator[-1]
+    years_ahead = n_quarters // 4
+
+    in_today = future_inflation > 0
+    shown = pct_real if in_today else pct
+    money = " in today's money" if in_today else ""
+    st.markdown(
+        f"<div class='verdict'>Saving €{saving:,.0f} a quarter for {years_ahead} years could become about "
+        f"{euros(shown[50][-1])}{money}.</div>"
+        f"<div class='verdict-more'>That is the middle of 10,000 simulated futures. You would pay in "
+        f"{euros(paid_in[-1])} over the {years_ahead} years"
+        + (f", worth {euros(paid_in_real[-1])} in today's money" if in_today else "") +
+        f". In one future out of twenty the pot ends below "
+        f"{euros(shown[5][-1])}, and in one out of twenty it ends above {euros(shown[95][-1])}. "
+        f"The simulation assumes an average return of {assumed_mean:.1f}% a year with the volatility of "
+        f"{'the portfolio' if is_default else 'the portfolio set on the left'}, {base_vol:.1f}%.</div>",
+        unsafe_allow_html=True)
+
+    x = quarter_no / 4
+    band = COLOUR[main]
+    rgb = tuple(int(band[i:i + 2], 16) for i in (1, 3, 5))
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=x, y=shown[95], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=x, y=shown[5], mode="lines", line=dict(width=0), fill="tonexty",
+                             fillcolor=f"rgba({rgb[0]},{rgb[1]},{rgb[2]},0.14)", name="9 futures in 10", hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=x, y=shown[75], mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=x, y=shown[25], mode="lines", line=dict(width=0), fill="tonexty",
+                             fillcolor=f"rgba({rgb[0]},{rgb[1]},{rgb[2]},0.26)", name="Half of all futures", hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=x, y=shown[50], mode="lines", line=dict(color=band, width=2.6), name="Middle future",
+                             hovertemplate="€%{y:,.0f}<extra>Middle future</extra>"))
+    fig.add_trace(go.Scatter(x=x, y=shown[95], mode="lines", line=dict(width=0), showlegend=False,
+                             hovertemplate="€%{y:,.0f}<extra>Lucky (1 in 20)</extra>"))
+    fig.add_trace(go.Scatter(x=x, y=shown[5], mode="lines", line=dict(width=0), showlegend=False,
+                             hovertemplate="€%{y:,.0f}<extra>Unlucky (1 in 20)</extra>"))
+    paid_line = paid_in_real if in_today else paid_in
+    fig.add_trace(go.Scatter(x=x, y=paid_line, mode="lines", line=dict(color=COLOUR[CASH], width=1.8, dash="dash"),
+                             name="Money paid in", hovertemplate="€%{y:,.0f}<extra>Money paid in</extra>"))
+    for value, colour in ((shown[95][-1], MUTED), (shown[50][-1], band), (shown[5][-1], MUTED)):
+        fig.add_annotation(x=x[-1], y=value, text=euros(value), showarrow=False, xanchor="left", xshift=8,
+                           font=dict(color=colour, size=14, family=CHART_FONT))
+    fig.update_layout(**base_layout(430, "Value of the savings" + (" in today's money" if in_today else "")))
+    fig.update_layout(margin=dict(l=64, r=92, t=40, b=44))
+    fig.update_xaxes(title=dict(text="Years from now", font=dict(color=MUTED, size=13)), dtick=5, hoverformat=".2f")
+    fig.update_yaxes(tickprefix="€", tickformat=",.0f")
+    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="future")
+
+    st.subheader(f"After {years_ahead} years")
+    outcomes = [("Money paid in", paid_in[-1], paid_in_real[-1]),
+                ("Unlucky future, 1 in 20", pct[5][-1], pct_real[5][-1]),
+                ("Middle future", pct[50][-1], pct_real[50][-1]),
+                ("Lucky future, 1 in 20", pct[95][-1], pct_real[95][-1])]
+    body = "".join(f"<tr><td>{label}</td><td>{euros(a)}</td><td>{euros(b)}</td></tr>" for label, a, b in outcomes)
+    st.markdown(
+        "<div class='score-wrap'><table class='score'><thead><tr><th></th><th>In euros of that day</th>"
+        f"<th>In today's money</th></tr></thead><tbody>{body}</tbody></table></div>", unsafe_allow_html=True)
+    below = float(np.mean(final_real < paid_in_real[-1])) if in_today else float(np.mean(final < paid_in[-1]))
+    chance = "fewer than 1 in 1,000" if below < 0.001 else f"about {below:.1%}"
+    st.markdown(
+        f"<div class='small'>Share of simulated futures that end with less than was paid in{money}: {chance}. "
+        "This is an illustration, not a forecast. It assumes returns follow a normal distribution, that each "
+        "quarter is independent of the last, and that the average never changes. Real markets crash harder and "
+        "more often than that, so the unlucky cases here are probably too mild. Trading costs and taxes are "
+        "left out.</div>", unsafe_allow_html=True)
 
 # ---- Method and checks ------------------------------------------------------------------------
 with st.expander("How this was calculated"):
@@ -520,7 +632,11 @@ with st.expander("How this was calculated"):
   index's excess returns.
 - **Inflation:** the euro-area Harmonised Index of Consumer Prices (HICP) from Eurostat via FRED. Each month's
   inflation is spread evenly over that month's trading days. This is past inflation, not a forecast.
-- **What is left out:** taxes and fund spreads. The result describes one period and does not predict the next.
+- **The next 20 years:** 10,000 simulated paths of 80 quarterly returns drawn from a normal distribution, with one
+  contribution at the start of each quarter, as in the notebook. The quarterly average is the annual average
+  divided by 4, and the quarterly volatility is the annual volatility divided by 2. Future values are restated
+  in today's money with the inflation rate chosen on that tab.
+- **What is left out:** taxes and fund spreads. The backtest describes one period and does not predict the next.
         """
     )
 
@@ -528,7 +644,9 @@ with st.expander("Check the numbers against the notebook"):
     st.markdown(
         "With the prospectus settings, this page uses the same functions and data as the group notebook. "
         "The table gives every measure to four decimals. To compare day by day, download the returns and pass "
-        "them to `check_app(...)` in the notebook.")
+        "them to `check_app(...)` in the notebook. For the 20-year simulation, the notebook's figures are per 1 "
+        "contributed each quarter and before inflation: with no lowering of returns they are a median of 264, "
+        "a 5th percentile of 143 and a 95th percentile of 497.")
     table = measures.copy()
     table.loc[["Alpha (% a year)", "Tracking error (%)", "Information ratio"], BENCH] = np.nan
     real_row = pd.DataFrame([real_avg], index=["Average return after inflation (annualised, %)"])

@@ -27,10 +27,17 @@ The user can change:
 - whether growth is shown before or after inflation,
 - the sample period.
 
-The app then shows the growth of 1 euro against the benchmark, the performance measures
-(average return, volatility, Sharpe ratio, alpha, beta, tracking error, information ratio, maximum drawdown),
-the equity share over time and the trading costs. With the inflation switch on, the growth chart and the
-average return are restated in real terms using actual euro-area consumer prices, with cash shown for comparison.
+The page then shows, for the chosen settings:
+
+- the portfolio weights and a plain-language summary of the result,
+- the growth of 1 euro against the benchmark,
+- the performance measures side by side (average return, volatility, worst fall, Sharpe ratio, beta, alpha,
+  information ratio),
+- how deep the falls were, and the return in each calendar year,
+- how far the equity share drifted and what trading cost.
+
+With the inflation switch on, growth and the average return are restated in real terms using actual euro-area
+consumer prices, with cash shown for comparison.
 
 ## Consistency with the notebook
 
@@ -58,6 +65,7 @@ The app opens in your browser at http://localhost:8501.
 |---|---|
 | `app.py` | The app: data download, backtest and page layout |
 | `requirements.txt` | Python packages the app needs |
+| `.streamlit/config.toml` | Colours and fonts of the app |
 | `prices_snapshot.csv` | Copy of the Yahoo Finance prices, used only if the live download fails |
 | `rf_snapshot.csv` | Copy of the FRED risk-free rate, used only if the live download fails |
 | `hicp_snapshot.csv` | Copy of the FRED consumer price index, used only if the live download fails |

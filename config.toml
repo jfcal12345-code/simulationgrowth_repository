@@ -1,0 +1,19 @@
+# Look of the app: navy and gold from the prospectus, serif headings.
+
+[theme]
+base = "light"
+primaryColor = "#12284c"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef2f7"
+textColor = "#1b2434"
+linkColor = "#2a62b8"
+borderColor = "#d5dbe5"
+baseRadius = "small"
+font = "sans-serif"
+headingFont = "Spectral:https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&display=swap"
+headingFontWeights = 600
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#f6f8fb"
+headingFont = "Spectral:https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&display=swap"

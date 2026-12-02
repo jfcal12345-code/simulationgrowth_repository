@@ -191,8 +191,9 @@ def simulate_future(annual_mean, annual_vol, quarters=80, n_sim=10_000, seed=227
 
 
 def euros(x):
-    """Round to the nearest hundred and format with thousands separators."""
-    return f"€{round(float(x), -2):,.0f}"
+    """Format an amount in euros, rounded to the nearest hundred (nearest ten below 10,000)."""
+    x = float(x)
+    return f"€{round(x, -2 if abs(x) >= 10_000 else -1):,.0f}"
 
 
 def weights_for(equity_share_pct):
@@ -224,7 +225,12 @@ def run_backtest(returns, equity_share_pct, rule, cost_pct, with_contributions):
     result, weight_path = simulate(returns, weights, contribution_dates, rebalance_dates, tc=cost_pct / 100)
     invested = CONTRIBUTION * (1 + len(contribution_dates))
     traded = result["traded"].sum() + CONTRIBUTION          # + the initial purchase
+    paid = pd.Series(0.0, index=returns.index)
+    paid[list(contribution_dates)] = CONTRIBUTION
     summary = {
+        "value_path": result["value"],                              # account value per 1 contributed each time
+        "paid_path": CONTRIBUTION + paid.cumsum(),                  # money paid in so far
+        "paid_flow": paid,                                          # contributions made on each day
         "weights": weights,
         "equity_path": weight_path[EQUITY].sum(axis=1),
         "cost_share": cost_pct / 100 * traded / invested * 100,
@@ -299,6 +305,11 @@ with st.sidebar:
         "Invest every quarter", value=True, key="contrib",
         help="On: 1 euro is invested at the start and another 1 euro at the end of each quarter. "
              "Off: 1 euro is invested once at the start and nothing is added.")
+    saving = st.number_input(
+        "Saved each quarter (€)" if with_contributions else "Invested once at the start (€)",
+        min_value=50, max_value=5000, value=300, step=50, key="saving",
+        help="Used to show results in euros. It does not change any percentage: doubling the amount doubles "
+             "every euro figure.")
     show_real = st.toggle(
         "Show growth after inflation", value=False, key="real",
         help="Restates growth and the average return in real terms, using actual euro-area "
@@ -308,7 +319,7 @@ with st.sidebar:
         help="The prospectus uses 2011 to 2025.")
 
     def _reset():
-        for k in ("equity", "rule", "cost", "contrib", "period", "real", "mc_saving", "mc_haircut", "mc_inflation"):
+        for k in ("equity", "rule", "cost", "contrib", "period", "real", "saving", "mc_haircut", "mc_inflation"):
             st.session_state.pop(k, None)
     st.button("Back to the prospectus settings", on_click=_reset)
     if last_year - first_year < 2:
@@ -444,6 +455,40 @@ with tab_past:
         + (" Inflation is the euro-area consumer price index (HICP)." if show_real else "") + "</div>",
         unsafe_allow_html=True)
 
+    # ---- The account in euros --------------------------------------------------------------
+    price_level = (1 + infl).cumprod()
+    balance = your["value_path"] * saving
+    paid_in_path = your["paid_path"] * saving
+    if show_real:                                   # restate both in prices of the start of the sample
+        balance = balance / price_level
+        paid_in_path = saving + (your["paid_flow"] * saving / price_level).cumsum()
+    how = (f"saved €{saving:,.0f} every quarter" if with_contributions else f"invested €{saving:,.0f} once")
+    st.subheader(f"If you had {how}")
+    gain = balance.iloc[-1] - paid_in_path.iloc[-1]
+    st.markdown(
+        f"<div class='verdict-more'>From the start of {first_year} to the end of {last_year} you would have paid in "
+        f"{euros(paid_in_path.iloc[-1])} and ended with about {euros(balance.iloc[-1])}"
+        f"{' in ' + str(first_year) + ' prices' if show_real else ''}, "
+        f"{'a gain' if gain >= 0 else 'a loss'} of {euros(abs(gain))}.</div>", unsafe_allow_html=True)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=paid_in_path.index, y=paid_in_path, name="Money paid in", mode="lines",
+                             line=dict(color=COLOUR[CASH], width=1.8, dash="dash", shape="hv"),
+                             hovertemplate="€%{y:,.0f}<extra>Money paid in</extra>"))
+    fig.add_trace(go.Scatter(x=balance.index, y=balance, name="Value of the account", mode="lines",
+                             line=dict(color=COLOUR[main], width=2.4),
+                             hovertemplate="€%{y:,.0f}<extra>Value of the account</extra>"))
+    for value, colour in ((balance.iloc[-1], COLOUR[main]), (paid_in_path.iloc[-1], MUTED)):
+        fig.add_annotation(x=balance.index[-1], y=float(value), text=euros(value), showarrow=False, xanchor="left",
+                           xshift=8, font=dict(color=colour, size=14, family=CHART_FONT))
+    fig.update_layout(**base_layout(320, "Euros" + (f" in {first_year} prices" if show_real else "")))
+    fig.update_layout(margin=dict(l=64, r=92, t=40, b=44), legend_traceorder="reversed")
+    fig.update_yaxes(tickprefix="€", tickformat=",.0f", rangemode="tozero")
+    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="account")
+    st.markdown(
+        "<div class='small'>This is the account balance, so it includes every contribution and all trading costs. "
+        "It rises with new money as well as with returns, which is why the growth chart above follows a single "
+        "euro instead.</div>", unsafe_allow_html=True)
+
     # ---- Scorecard -----------------------------------------------------------------------
     st.subheader("Side by side with the index")
     rows = [
@@ -531,8 +576,7 @@ with tab_past:
 with tab_future:
     base_mean = float(m["Average return (annualised, %)"])
     base_vol = float(m["Volatility (annualised, %)"])
-    c1, c2, c3 = st.columns(3)
-    saving = c1.number_input("Saved each quarter (€)", min_value=50, max_value=5000, value=300, step=50, key="mc_saving")
+    c2, c3 = st.columns(2)
     haircut = c2.slider(
         "Lower the average return by (points)", min_value=0.0, max_value=6.0, value=0.0, step=0.5, key="mc_haircut",
         help=f"0 keeps the average of the years tested, {base_mean:.1f}% a year. Those years were good ones for "
@@ -565,7 +609,8 @@ with tab_future:
         f". In one future out of twenty the pot ends below "
         f"{euros(shown[5][-1])}, and in one out of twenty it ends above {euros(shown[95][-1])}. "
         f"The simulation assumes an average return of {assumed_mean:.1f}% a year with the volatility of "
-        f"{'the portfolio' if is_default else 'the portfolio set on the left'}, {base_vol:.1f}%.</div>",
+        f"{'the portfolio' if is_default else 'the portfolio set on the left'}, {base_vol:.1f}%. "
+        "The amount saved is set on the left.</div>",
         unsafe_allow_html=True)
 
     x = quarter_no / 4

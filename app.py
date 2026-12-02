@@ -222,6 +222,8 @@ st.set_page_config(page_title="Euro Growth Portfolio", layout="centered")
 st.markdown(
     """
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&display=swap");
+h1, h2, h3 {font-family: "Spectral", Georgia, serif !important;}
 .block-container {max-width: 860px; padding-top: 2.6rem;}
 .lede {font-size: 1.15rem; line-height: 1.55; color: #1b2434; max-width: 58ch; margin: 0 0 .35rem 0;}
 .credit {color: #5b6678; font-size: .9rem; margin: 0 0 1.7rem 0;}
@@ -238,10 +240,15 @@ st.markdown(
           color: #12284c; max-width: 26ch; margin: .4rem 0 .8rem 0;}
 .verdict-more {font-size: 1.05rem; line-height: 1.55; color: #1b2434; max-width: 62ch; margin: 0 0 1.2rem 0;}
 table.score {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: .3rem 0 .5rem 0;}
-table.score th, table.score td {padding: .5rem .2rem; border: 0; border-bottom: 1px solid #d5dbe5; text-align: right;}
+table.score th, table.score td {padding: .5rem .2rem .5rem 1.6rem; border: 0; border-bottom: 1px solid #d5dbe5; text-align: right;}
 table.score th {font-weight: 600; color: #12284c; border-bottom: 2px solid #12284c; vertical-align: bottom; white-space: nowrap;}
-table.score th:first-child, table.score td:first-child {text-align: left; color: #1b2434;}
-table.score td.note {color: #5b6678; font-size: .88rem; text-align: left; padding-left: 1.2rem; width: 30%;}
+table.score th:first-child, table.score td:first-child {text-align: left; color: #1b2434; padding-left: .2rem;}
+table.score td.note {color: #5b6678; font-size: .88rem; text-align: left; padding-left: 1.6rem; width: 30%;}
+.score-wrap {overflow-x: auto;}
+@media (max-width: 1100px) {
+  table.score td.note, table.score th.note {display: none;}
+  table.score th {white-space: normal;}
+}
 table.score th i {display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .4rem;}
 .small {color: #5b6678; font-size: .9rem; line-height: 1.5; max-width: 72ch; margin-bottom: 1.5rem;}
 </style>
@@ -269,7 +276,8 @@ with st.sidebar:
         value=DEFAULT_COST_PCT, step=0.05, format="%.2f", key="cost")
     with_contributions = st.toggle(
         "Invest every quarter", value=True, key="contrib",
-        help="On: one contribution at the start and one at the end of every quarter. Off: a single lump sum at the start.")
+        help="On: 1 euro is invested at the start and another 1 euro at the end of each quarter. "
+             "Off: 1 euro is invested once at the start and nothing is added.")
     show_real = st.toggle(
         "Show growth after inflation", value=False, key="real",
         help="Restates growth and the average return in real terms, using actual euro-area "
@@ -433,7 +441,8 @@ for label, row_key, fmt, note in rows:
         blank = c == BENCH and row_key in ("Alpha (% a year)", "Information ratio")
         cells += f"<td>{'–' if blank else fmt.format(value).replace('-', '−')}</td>"
     body += f"<tr><td>{label}</td>{cells}<td class='note'>{note}</td></tr>"
-st.markdown(f"<table class='score'><thead><tr><th></th>{head}<th></th></tr></thead><tbody>{body}</tbody></table>",
+st.markdown(f"<div class='score-wrap'><table class='score'><thead><tr><th></th>{head}<th class='note'></th></tr></thead>"
+            f"<tbody>{body}</tbody></table></div>",
             unsafe_allow_html=True)
 
 # ---- Falls ---------------------------------------------------------------------------

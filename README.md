@@ -1,0 +1,76 @@
+# Euro Growth Portfolio: interactive backtest
+
+Streamlit app for the group assignment in 2270 Financial Modeling (Nova SBE, 2026/2027).
+
+**Live app:** ADD YOUR STREAMLIT URL HERE
+
+## What the app does
+
+It backtests a four-fund portfolio for a young euro-area investor and compares it with the MSCI World index.
+The starting settings are the strategy in our investor prospectus:
+
+| Asset | Fund (Xetra, EUR) | Weight |
+|---|---|---|
+| US equities | iShares Core S&P 500 (SXR8) | 50% |
+| European equities | Xtrackers STOXX Europe 600 (XSX6) | 30% |
+| Euro government bonds | Xtrackers II Eurozone Government Bond (XGLE) | 15% |
+| Gold | Xetra-Gold (4GLD) | 5% |
+
+Benchmark: iShares Core MSCI World (EUNL).
+
+The user can change:
+
+- the share invested in equities,
+- the rebalancing rule (annual, quarterly, or none),
+- the trading cost,
+- quarterly contributions or a single lump sum,
+- whether growth is shown before or after inflation,
+- the sample period.
+
+The app then shows the growth of 1 euro against the benchmark, the performance measures
+(average return, volatility, Sharpe ratio, alpha, beta, tracking error, information ratio, maximum drawdown),
+the equity share over time and the trading costs. With the inflation switch on, the growth chart and the
+average return are restated in real terms using actual euro-area consumer prices, with cash shown for comparison.
+
+## Consistency with the notebook
+
+`simulate` and `performance` in `app.py` are the same functions as in the group notebook, and the data are
+prepared in the same way. With the starting settings the app reproduces Table 1 of the prospectus.
+To compare every daily return, open "Check these results against the notebook" in the app, download the CSV
+and pass it to `check_app(...)` in the notebook.
+
+## Run it on your own computer
+
+You need Python 3.10 or newer.
+
+```bash
+git clone <this repository's URL>
+cd <repository folder>
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+The app opens in your browser at http://localhost:8501.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `app.py` | The app: data download, backtest and page layout |
+| `requirements.txt` | Python packages the app needs |
+| `prices_snapshot.csv` | Copy of the Yahoo Finance prices, used only if the live download fails |
+| `rf_snapshot.csv` | Copy of the FRED risk-free rate, used only if the live download fails |
+| `hicp_snapshot.csv` | Copy of the FRED consumer price index, used only if the live download fails |
+
+## Data
+
+- Prices: Yahoo Finance through the `yfinance` package, daily closes adjusted for splits and distributions.
+- Risk-free rate: euro-area 3-month interbank rate from FRED (series `IR3TIB01EZM156N`).
+- Inflation: euro-area Harmonised Index of Consumer Prices (HICP), all items, from FRED (series `CP0000EZ19M086NEST`).
+
+The app downloads all three when it starts. Yahoo Finance sometimes refuses requests from cloud servers, so the
+repository holds a snapshot of the same data as a fallback. The footer of the app says which source was used.
+
+## Disclaimer
+
+Educational project. Not investment advice. Past performance does not predict future returns.

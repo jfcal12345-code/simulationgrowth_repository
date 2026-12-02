@@ -193,7 +193,8 @@ def simulate_future(annual_mean, annual_vol, quarters=80, n_sim=10_000, seed=227
 def euros(x):
     """Format an amount in euros, rounded to the nearest hundred (nearest ten below 10,000)."""
     x = float(x)
-    return f"€{round(x, -2 if abs(x) >= 10_000 else -1):,.0f}"
+    text = f"€{abs(round(x, -2 if abs(x) >= 10_000 else -1)):,.0f}"
+    return "-" + text if x < 0 and text != "€0" else text
 
 
 def weights_for(equity_share_pct):
@@ -252,32 +253,32 @@ st.markdown(
 @import url("https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&display=swap");
 h1, h2, h3 {font-family: "Spectral", Georgia, serif !important;}
 .block-container {max-width: 860px; padding-top: 2.6rem;}
-.lede {font-size: 1.15rem; line-height: 1.55; color: #1b2434; max-width: 58ch; margin: 0 0 .35rem 0;}
-.credit {color: #5b6678; font-size: .9rem; margin: 0 0 1.7rem 0;}
+.lede {font-size: 1.15rem; line-height: 1.55; color: inherit; max-width: 58ch; margin: 0 0 .35rem 0;}
+.credit {color: inherit; opacity: .7; font-size: .9rem; margin: 0 0 1.7rem 0;}
 .alloc {display: flex; gap: 2px; height: 46px; margin: .2rem 0 .55rem 0;}
 .alloc div {display: flex; align-items: center; padding-left: 10px; color: #fff; font-weight: 600;
             font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; white-space: nowrap;}
 .alloc div.light {color: #12284c;}
 .alloc div:first-child {border-radius: 4px 0 0 4px;}
 .alloc div:last-child {border-radius: 0 4px 4px 0;}
-.alloc-key {display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; font-size: .93rem; color: #1b2434; margin-bottom: 1.5rem;}
+.alloc-key {display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; font-size: .93rem; color: inherit; margin-bottom: 1.5rem;}
 .alloc-key i {display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: .45rem;}
 .alloc-key b {font-weight: 600; font-variant-numeric: tabular-nums;}
 .verdict {font-family: "Spectral", Georgia, serif; font-weight: 500; font-size: 1.9rem; line-height: 1.28;
-          color: #12284c; max-width: 26ch; margin: .4rem 0 .8rem 0;}
-.verdict-more {font-size: 1.05rem; line-height: 1.55; color: #1b2434; max-width: 62ch; margin: 0 0 1.2rem 0;}
+          color: inherit; max-width: 26ch; margin: .4rem 0 .8rem 0;}
+.verdict-more {font-size: 1.05rem; line-height: 1.55; color: inherit; max-width: 62ch; margin: 0 0 1.2rem 0;}
 table.score {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: .3rem 0 .5rem 0;}
-table.score th, table.score td {padding: .5rem .2rem .5rem 1.6rem; border: 0; border-bottom: 1px solid #d5dbe5; text-align: right;}
-table.score th {font-weight: 600; color: #12284c; border-bottom: 2px solid #12284c; vertical-align: bottom; white-space: nowrap;}
-table.score th:first-child, table.score td:first-child {text-align: left; color: #1b2434; padding-left: .2rem;}
-table.score td.note {color: #5b6678; font-size: .88rem; text-align: left; padding-left: 1.6rem; width: 30%;}
+table.score th, table.score td {padding: .5rem .2rem .5rem 1.6rem; border: 0; border-bottom: 1px solid rgba(128,128,128,.35); text-align: right;}
+table.score th {font-weight: 600; color: inherit; border-bottom: 2px solid currentColor; vertical-align: bottom; white-space: nowrap;}
+table.score th:first-child, table.score td:first-child {text-align: left; color: inherit; padding-left: .2rem;}
+table.score td.note {color: inherit; opacity: .72; font-size: .88rem; text-align: left; padding-left: 1.6rem; width: 30%;}
 .score-wrap {overflow-x: auto;}
 @media (max-width: 1100px) {
   table.score td.note, table.score th.note {display: none;}
   table.score th {white-space: normal;}
 }
 table.score th i {display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: .4rem;}
-.small {color: #5b6678; font-size: .9rem; line-height: 1.5; max-width: 72ch; margin-bottom: 1.5rem;}
+.small {color: inherit; opacity: .72; font-size: .9rem; line-height: 1.5; max-width: 72ch; margin-bottom: 1.5rem;}
 </style>
 """,
     unsafe_allow_html=True,
@@ -370,7 +371,7 @@ w = your["weights"]
 
 def base_layout(height, y_title, y_format=None, y_suffix=""):
     return dict(
-        height=height, margin=dict(l=64, r=64, t=40, b=44), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        height=height, margin=dict(l=64, r=64, t=40, b=44), paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
         font=dict(family=CHART_FONT, size=14, color="#1b2434"), hovermode="x unified",
         hoverlabel=dict(bgcolor="#ffffff", bordercolor=RULE, font=dict(family=CHART_FONT, size=13, color="#1b2434")),
         legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0, font=dict(size=13)),
@@ -389,7 +390,9 @@ st.title("Euro Growth Portfolio")
 st.markdown(
     '<div class="lede">Four funds, bought every quarter from a first salary and left to grow. '
     "This page tests that plan on the years 2011 to 2025 and lets you change it.</div>"
-    '<div class="credit">Companion to the investor prospectus of Group J, 2270 Financial Modeling, Nova SBE.</div>',
+    '<div class="credit">Companion to the investor prospectus of Group J, 2270 Financial Modeling, Nova SBE. '
+    "Designed for light mode: if the page looks dark, open the menu at the top right, choose Settings and "
+    "pick the light theme.</div>",
     unsafe_allow_html=True,
 )
 
@@ -406,7 +409,8 @@ for t in ASSETS:
 st.markdown(f"<div class='alloc' role='img' aria-label='Portfolio weights'>{''.join(segments)}</div>"
             f"<div class='alloc-key'>{''.join(key)}</div>", unsafe_allow_html=True)
 
-tab_past, tab_future = st.tabs(["What happened, 2011 to 2025", "What could happen over the next 20 years"])
+tab_past, tab_savings, tab_future = st.tabs(
+    ["What happened, 2011 to 2025", "Your savings in euros", "The next 20 years"])
 
 with tab_past:
     # ---- What happened, in words -------------------------------------------------------
@@ -454,40 +458,6 @@ with tab_past:
         "start. They leave out the new money added each quarter and are not an account balance."
         + (" Inflation is the euro-area consumer price index (HICP)." if show_real else "") + "</div>",
         unsafe_allow_html=True)
-
-    # ---- The account in euros --------------------------------------------------------------
-    price_level = (1 + infl).cumprod()
-    balance = your["value_path"] * saving
-    paid_in_path = your["paid_path"] * saving
-    if show_real:                                   # restate both in prices of the start of the sample
-        balance = balance / price_level
-        paid_in_path = saving + (your["paid_flow"] * saving / price_level).cumsum()
-    how = (f"saved €{saving:,.0f} every quarter" if with_contributions else f"invested €{saving:,.0f} once")
-    st.subheader(f"If you had {how}")
-    gain = balance.iloc[-1] - paid_in_path.iloc[-1]
-    st.markdown(
-        f"<div class='verdict-more'>From the start of {first_year} to the end of {last_year} you would have paid in "
-        f"{euros(paid_in_path.iloc[-1])} and ended with about {euros(balance.iloc[-1])}"
-        f"{' in ' + str(first_year) + ' prices' if show_real else ''}, "
-        f"{'a gain' if gain >= 0 else 'a loss'} of {euros(abs(gain))}.</div>", unsafe_allow_html=True)
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(x=paid_in_path.index, y=paid_in_path, name="Money paid in", mode="lines",
-                             line=dict(color=COLOUR[CASH], width=1.8, dash="dash", shape="hv"),
-                             hovertemplate="€%{y:,.0f}<extra>Money paid in</extra>"))
-    fig.add_trace(go.Scatter(x=balance.index, y=balance, name="Value of the account", mode="lines",
-                             line=dict(color=COLOUR[main], width=2.4),
-                             hovertemplate="€%{y:,.0f}<extra>Value of the account</extra>"))
-    for value, colour in ((balance.iloc[-1], COLOUR[main]), (paid_in_path.iloc[-1], MUTED)):
-        fig.add_annotation(x=balance.index[-1], y=float(value), text=euros(value), showarrow=False, xanchor="left",
-                           xshift=8, font=dict(color=colour, size=14, family=CHART_FONT))
-    fig.update_layout(**base_layout(320, "Euros" + (f" in {first_year} prices" if show_real else "")))
-    fig.update_layout(margin=dict(l=64, r=92, t=40, b=44), legend_traceorder="reversed")
-    fig.update_yaxes(tickprefix="€", tickformat=",.0f", rangemode="tozero")
-    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="account")
-    st.markdown(
-        "<div class='small'>This is the account balance, so it includes every contribution and all trading costs. "
-        "It rises with new money as well as with returns, which is why the growth chart above follows a single "
-        "euro instead.</div>", unsafe_allow_html=True)
 
     # ---- Scorecard -----------------------------------------------------------------------
     st.subheader("Side by side with the index")
@@ -570,6 +540,52 @@ with tab_past:
         f"<div class='small'>{mix} Trading costs came to {your['cost_share']:.2f}% of the money invested, "
         f"across {your['n_contributions']} contribution{'s' if your['n_contributions'] != 1 else ''}.</div>",
         unsafe_allow_html=True)
+
+
+# ---- The account in euros: what the chosen amount would have become --------------------------
+with tab_savings:
+    price_level = (1 + infl).cumprod()
+    balance = your["value_path"] * saving
+    paid_in_path = your["paid_path"] * saving
+    if show_real:                                   # restate both in prices of the start of the sample
+        balance = balance / price_level
+        paid_in_path = saving + (your["paid_flow"] * saving / price_level).cumsum()
+    how = (f"saved €{saving:,.0f} every quarter" if with_contributions else f"invested €{saving:,.0f} once")
+    st.subheader(f"If you had {how}")
+    gain = balance.iloc[-1] - paid_in_path.iloc[-1]
+    st.markdown(
+        f"<div class='verdict-more'>From the start of {first_year} to the end of {last_year} you would have paid in "
+        f"{euros(paid_in_path.iloc[-1])} and ended with about {euros(balance.iloc[-1])}"
+        f"{' in ' + str(first_year) + ' prices' if show_real else ''}, "
+        f"{'a gain' if gain >= 0 else 'a loss'} of {euros(abs(gain))}.</div>", unsafe_allow_html=True)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=paid_in_path.index, y=paid_in_path, name="Money paid in", mode="lines",
+                             line=dict(color=COLOUR[CASH], width=1.8, dash="dash", shape="hv"),
+                             hovertemplate="€%{y:,.0f}<extra>Money paid in</extra>"))
+    fig.add_trace(go.Scatter(x=balance.index, y=balance, name="Value of the account", mode="lines",
+                             line=dict(color=COLOUR[main], width=2.4),
+                             hovertemplate="€%{y:,.0f}<extra>Value of the account</extra>"))
+    for value, colour in ((balance.iloc[-1], COLOUR[main]), (paid_in_path.iloc[-1], MUTED)):
+        fig.add_annotation(x=balance.index[-1], y=float(value), text=euros(value), showarrow=False, xanchor="left",
+                           xshift=8, font=dict(color=colour, size=14, family=CHART_FONT))
+    fig.update_layout(**base_layout(320, "Euros" + (f" in {first_year} prices" if show_real else "")))
+    fig.update_layout(margin=dict(l=64, r=92, t=40, b=44), legend_traceorder="reversed")
+    fig.update_yaxes(tickprefix="€", tickformat=",.0f", rangemode="tozero")
+    st.plotly_chart(fig, theme=None, config=PLOT_CONFIG, key="account")
+    nominal_end, nominal_paid = float(your["value_path"].iloc[-1] * saving), float(your["paid_path"].iloc[-1] * saving)
+    real_end = float(your["value_path"].iloc[-1] * saving / price_level.iloc[-1])
+    real_paid = float(saving + (your["paid_flow"] * saving / price_level).sum())
+    outcomes = [("Money paid in", nominal_paid, real_paid), ("Value at the end", nominal_end, real_end),
+                ("Gain", nominal_end - nominal_paid, real_end - real_paid)]
+    body = "".join(f"<tr><td>{label}</td><td>{euros(a_).replace('-', '−')}</td><td>{euros(b_).replace('-', '−')}</td></tr>"
+                   for label, a_, b_ in outcomes)
+    st.markdown(
+        "<div class='score-wrap'><table class='score'><thead><tr><th></th><th>In euros of the day</th>"
+        f"<th>In {first_year} prices</th></tr></thead><tbody>{body}</tbody></table></div>", unsafe_allow_html=True)
+    st.markdown(
+        "<div class='small'>This is the account balance, so it includes every contribution and all trading costs. "
+        "It rises with new money as well as with returns, which is why the first tab follows a single euro "
+        "instead. The second column takes off euro-area inflation over the period.</div>", unsafe_allow_html=True)
 
 
 # ---- The next 20 years: Monte Carlo ----------------------------------------------------------

@@ -4,7 +4,8 @@ Streamlit app for the group assignment in 2270 Financial Modeling (Nova SBE, 202
 
 **Open the app here:** ADD YOUR STREAMLIT URL HERE
 
-That link is all you need to use the app. Nothing has to be installed.
+That link is all you need to use the app. Nothing has to be installed. The app is designed for light mode: if it
+appears dark, open the menu at the top right of the app, choose Settings and select the light theme.
 
 ## What the app does
 
@@ -43,7 +44,8 @@ The page then shows, for the chosen settings:
 With the inflation switch on, growth and the average return are restated in real terms using actual euro-area
 consumer prices, with cash shown for comparison.
 
-A second tab simulates the next 20 years of quarterly saving (Monte Carlo, 10,000 paths, the same method and
+The page has three tabs: what happened in 2011 to 2025, what the chosen amount would have become in euros, and
+the next 20 years. The last one simulates 20 years of quarterly saving (Monte Carlo, 10,000 paths, the same method and
 random seed as the notebook). The user sets the amount saved, a lower average return if they want to be
 cautious, and an inflation rate to restate the result in today's money.
 

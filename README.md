@@ -2,7 +2,7 @@
 
 Streamlit app for the group assignment in 2270 Financial Modeling (Nova SBE, 2026/2027).
 
-**Open the app here:** ADD YOUR STREAMLIT URL HERE
+**Open the app here:** https://simulationgrowthrepository-9epqy5qoeq6wfea9s3zrax.streamlit.app/
 
 That link is all you need to use the app. Nothing has to be installed. The app is designed for light mode: if it
 appears dark, open the menu at the top right of the app, choose Settings and select the light theme.

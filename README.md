@@ -4,9 +4,6 @@ Streamlit app for the group assignment in 2270 Financial Modeling (Nova SBE, 202
 
 **Open the app here:** https://euro-growth-portfolio.streamlit.app/
 
-That link is all you need to use the app. Nothing has to be installed. The app is designed for light mode: if it
-appears dark, open the menu at the top right of the app, choose Settings and select the light theme.
-
 ## What the app does
 
 It backtests a four-fund portfolio for a young euro-area investor and compares it with the MSCI World index.
